@@ -21,7 +21,281 @@ BMad通过模拟真实软件团队的角色分工和工作流程，让AI代理�
 
 ---
 
-## 3.2 架构组成
+## 3.2 理解 Workflow：BMad 的核心机制
+
+在深入了解BMad架构之前，我们需要先理解**Workflow（工作流）**这个核心概念，以及它如何与Claude Code的模块系统协同工作。
+
+### 3.2.1 什么是 Workflow？
+
+**Workflow（工作流）**是BMad的核心执行单元，它定义了：
+- 📋 **做什么**：完成某个特定任务（如"生成PRD"、"实现功能"）
+- 👥 **谁来做**：调用哪些Subagents（如Analyst、Developer）
+- 🔄 **怎么做**：执行步骤和顺序
+- ✅ **验收标准**：什么时候算完成
+
+**类比理解**：
+- Workflow = 公司的SOP（标准操作流程）
+- 定义了"当需要发布产品时，应该执行哪些步骤，由哪些部门负责"
+
+### 3.2.2 Workflow 的实现原理
+
+BMad的Workflow实际上是**使用Claude Code的Command机制实现的**。每个workflow就是一个精心设计的Slash Command。
+
+**实现方式**：
+
+```markdown
+# .claude/commands/bmad/generate-prd.md
+# 这就是一个Workflow！
+
+---
+description: 生成产品需求文档（BMad Workflow）
+usage: /bmad:generate-prd
+---
+
+# 📋 PRD 生成工作流
+
+## 第1步：调用 Analyst Subagent
+> 使用 bmad-analyst subagent 分析项目需求
+
+分析师应该：
+- 进行市场研究
+- 分析竞品
+- 识别用户画像
+- 评估可行性
+
+输出产物：`docs/project-brief.md`
+
+## 第2步：调用 Product Manager Subagent
+> 使用 bmad-pm subagent 基于项目简报生成PRD
+
+产品经理应该：
+- 阅读 `docs/project-brief.md`
+- 定义功能需求列表
+- 创建用户故事（Epics）
+- 设定优先级和验收标准
+
+输出产物：`docs/prd.md`
+
+## 第3步：质量检查
+验证PRD是否包含：
+- [ ] 明确的功能需求列表
+- [ ] 至少3个用户故事（Epics）
+- [ ] 每个Epic有验收标准
+- [ ] 优先级排序
+
+如果检查失败，返回第2步修正。
+```
+
+**关键洞察**：
+- ✅ Workflow = 结构化的 Slash Command
+- ✅ 每个步骤通过提示词调用特定的Subagent
+- ✅ BMad Master Agent读取并执行这些Command
+
+### 3.2.3 Workflow 与 Claude Code 模块的关系
+
+下面的架构图展示了Workflow如何与Command、Subagent、Skill协同工作：
+
+```mermaid
+graph TB
+    User[👤 用户输入<br/>idea/task]
+
+    subgraph BMad["🎯 BMad Workflow 层"]
+        Master[BMad Master Agent<br/>工作流编排器<br/>读取和执行workflows]
+
+        WF1[Workflow 1<br/>generate-prd<br/>Slash Command]
+        WF2[Workflow 2<br/>implement-feature<br/>Slash Command]
+        WF3[Workflow 3<br/>deploy-app<br/>Slash Command]
+
+        Master -->|选择并执行| WF1
+        Master -->|选择并执行| WF2
+        Master -->|选择并执行| WF3
+    end
+
+    subgraph Execution["⚙️ Claude Code 执行层"]
+        subgraph Agents["Subagents（专业执行者）"]
+            SA1[Analyst<br/>市场分析]
+            SA2[Product Manager<br/>需求定义]
+            SA3[Developer<br/>代码实现]
+            SA4[QA Engineer<br/>测试验证]
+        end
+
+        subgraph Skills["Skills（方法论指导）"]
+            SK1[security-best-practices<br/>安全方法论]
+            SK2[testing-patterns<br/>测试模式]
+            SK3[api-design<br/>API设计规范]
+        end
+
+        subgraph Tools["工具集"]
+            T1[Read/Write<br/>文件操作]
+            T2[Bash/Git<br/>命令执行]
+            T3[MCP<br/>外部系统]
+        end
+    end
+
+    subgraph Output["📦 产物输出"]
+        D1[文档产物<br/>project-brief.md<br/>prd.md<br/>architecture.md]
+        D2[代码产物<br/>源代码<br/>测试代码]
+        D3[部署产物<br/>CI/CD配置<br/>Docker配置]
+    end
+
+    User -->|触发 /bmad:generate-prd| Master
+
+    WF1 -->|步骤1: 调用| SA1
+    WF1 -->|步骤2: 调用| SA2
+
+    WF2 -->|步骤1: 调用| SA3
+    WF2 -->|步骤2: 调用| SA4
+
+    SA1 -.自动激活.-> SK3
+    SA3 -.自动激活.-> SK1
+    SA4 -.自动激活.-> SK2
+
+    SA1 -->|使用| T1
+    SA2 -->|使用| T1
+    SA3 -->|使用| T1
+    SA3 -->|使用| T2
+    SA4 -->|使用| T2
+
+    SA1 -->|生成| D1
+    SA2 -->|生成| D1
+    SA3 -->|生成| D2
+    SA4 -->|生成| D3
+
+    style Master fill:#4A90E2,stroke:#2E5C8A,stroke-width:3px,color:#fff
+    style WF1 fill:#50C878,stroke:#2E7D4E,stroke-width:2px
+    style WF2 fill:#50C878,stroke:#2E7D4E,stroke-width:2px
+    style WF3 fill:#50C878,stroke:#2E7D4E,stroke-width:2px
+
+    classDef agentStyle fill:#FFB347,stroke:#CC8A3A,stroke-width:2px
+    classDef skillStyle fill:#9B59B6,stroke:#7D3C98,stroke-width:2px
+    classDef toolStyle fill:#95A5A6,stroke:#7F8C8D,stroke-width:2px
+    classDef outputStyle fill:#E8F5E9,stroke:#4CAF50,stroke-width:2px
+
+    class SA1,SA2,SA3,SA4 agentStyle
+    class SK1,SK2,SK3 skillStyle
+    class T1,T2,T3 toolStyle
+    class D1,D2,D3 outputStyle
+```
+
+### 3.2.4 执行流程详解
+
+让我们通过一个具体例子，理解workflow的完整执行过程：
+
+**场景**：用户输入 `/bmad:generate-prd` 创建产品需求文档
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ 1. 用户触发 Workflow                                         │
+│    > /bmad:generate-prd                                     │
+└─────────────────────────────────────────────────────────────┘
+                        ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 2. BMad Master Agent 读取 Command                           │
+│    - 读取 .claude/commands/bmad/generate-prd.md            │
+│    - 解析工作流步骤                                          │
+│    - 准备执行计划                                            │
+└─────────────────────────────────────────────────────────────┘
+                        ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 3. 执行步骤1：调用 Analyst Subagent                         │
+│    Master: "使用 bmad-analyst subagent 分析项目需求"        │
+│    ↓                                                         │
+│    Analyst Subagent 启动：                                   │
+│    - 读取用户的项目idea                                      │
+│    - 自动激活 "market-research" skill（如果有）             │
+│    - 使用 WebSearch 工具进行竞品分析                         │
+│    - 使用 Write 工具生成 docs/project-brief.md              │
+│    - 返回结果给 Master                                       │
+└─────────────────────────────────────────────────────────────┘
+                        ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 4. Master 检查步骤1结果                                      │
+│    ✅ project-brief.md 已生成                                │
+│    ✅ 包含必要的章节（市场、用户、可行性）                    │
+│    → 继续步骤2                                               │
+└─────────────────────────────────────────────────────────────┘
+                        ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 5. 执行步骤2：调用 Product Manager Subagent                 │
+│    Master: "使用 bmad-pm subagent 基于简报生成PRD"          │
+│    ↓                                                         │
+│    PM Subagent 启动：                                        │
+│    - 使用 Read 工具读取 docs/project-brief.md               │
+│    - 自动激活 "requirements-engineering" skill              │
+│    - 将需求分解为Epics和Features                             │
+│    - 使用 Write 工具生成 docs/prd.md                        │
+│    - 返回结果给 Master                                       │
+└─────────────────────────────────────────────────────────────┘
+                        ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 6. Master 执行质量检查                                       │
+│    检查清单：                                                │
+│    ✅ PRD包含功能需求列表                                    │
+│    ✅ 至少有3个Epics                                         │
+│    ✅ 每个Epic有验收标准                                     │
+│    ✅ 有优先级排序                                           │
+│    → Workflow 完成！                                         │
+└─────────────────────────────────────────────────────────────┘
+                        ↓
+┌─────────────────────────────────────────────────────────────┐
+│ 7. 输出结果给用户                                            │
+│    ✓ 生成了 docs/project-brief.md                           │
+│    ✓ 生成了 docs/prd.md                                     │
+│    ✓ 质量检查全部通过                                        │
+│    → 可以进入下一个workflow（如 /bmad:design-architecture）│
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 3.2.5 关键机制总结
+
+理解了workflow的实现原理，我们可以总结出BMad的几个关键机制：
+
+#### 1. Workflow = Command + Subagent 编排
+
+| 概念 | 在Claude Code中的实现 | 在BMad中的角色 |
+|------|---------------------|---------------|
+| **Workflow定义** | Slash Command（.md文件） | 工作流模板和步骤 |
+| **Workflow执行** | Main Agent读取Command | BMad Master编排执行 |
+| **任务执行者** | Subagents | 专业代理（12个角色） |
+| **方法论指导** | Skills | 最佳实践和规范 |
+| **工具调用** | Tools（Read/Write/Bash等） | 文件操作、命令执行 |
+
+#### 2. 三层架构
+
+```
+用户层：触发workflow（如 /bmad:generate-prd）
+  ↓
+编排层：BMad Master读取Command，编排Subagents
+  ↓
+执行层：Subagents调用Tools，激活Skills，完成任务
+  ↓
+产物层：生成文档、代码、配置等产物
+```
+
+#### 3. 自包含的知识传递
+
+BMad的一个核心创新是**Story文件系统**（我们将在3.3节详细介绍）：
+- 每个workflow的输出（如PRD、架构文档）都是后续workflow的输入
+- 通过文件系统实现知识在workflows之间传递
+- 确保上下文完整，避免信息丢失
+
+#### 4. 与第二章模块的对应关系
+
+| 第二章模块 | 在BMad中的应用 | 示例 |
+|-----------|---------------|------|
+| **Slash Commands** | Workflow定义 | `/bmad:generate-prd` |
+| **Subagents** | 专业执行代理 | Analyst, Developer, QA |
+| **Skills** | 领域知识和方法论 | security-best-practices |
+| **Main Agent** | BMad Master（编排器） | 读取workflow，调度subagents |
+| **CLAUDE.md** | 项目约定和技术栈 | 所有agents都遵循的规范 |
+| **MCP** | 外部系统集成 | GitHub, Linear, Jira |
+
+**核心认知**：
+> BMad不是一个独立的新系统，而是**对Claude Code模块系统的高级封装和最佳实践集合**。它通过精心设计的Workflows（Commands）和Subagents，实现了完整的软件开发生命周期自动化。
+
+---
+
+## 3.3 架构组成
 
 ### 四大核心模块
 
@@ -90,7 +364,7 @@ BMad Framework
 
 ---
 
-## 3.3 两阶段工作流程
+## 3.4 两阶段工作流程
 
 BMad采用两阶段工作流，确保在开始编码前有清晰的规划和设计：
 
@@ -235,7 +509,7 @@ BMad的Story文件解决方案：
 
 ---
 
-## 3.4 三种自适应轨道
+## 3.5 三种自适应轨道
 
 BMad根据项目复杂度，自动选择合适的轨道：
 
@@ -349,7 +623,7 @@ def select_track(task_description, code_complexity):
 
 ---
 
-## 3.5 YAML工作流系统
+## 3.6 YAML工作流系统
 
 BMad使用YAML定义工作流，实现复杂的代理编排。
 
@@ -517,7 +791,7 @@ BMad Master执行：
 
 ---
 
-## 3.6 BMad 使用示例
+## 3.7 BMad 使用示例
 
 ### 示例1：快速Bug修复（Quick Flow）
 
@@ -814,7 +1088,7 @@ BMad执行：
 
 ---
 
-## 3.7 BMad vs 传统开发对比
+## 3.8 BMad vs 传统开发对比
 
 ### 时间对比
 
@@ -854,7 +1128,7 @@ BMad（中型功能）：
 
 ---
 
-## 3.8 BMad 最佳实践
+## 3.9 BMad 最佳实践
 
 ### 1. 项目初始化
 
@@ -983,7 +1257,7 @@ jobs:
 
 ---
 
-## 3.9 BMad 限制与注意事项
+## 3.10 BMad 限制与注意事项
 
 ### 当前限制
 
@@ -1007,7 +1281,7 @@ jobs:
 
 ---
 
-## 3.10 核心要点总结
+## 3.11 核心要点总结
 
 ### BMad的核心价值
 
