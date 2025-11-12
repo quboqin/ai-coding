@@ -118,6 +118,266 @@ Constitution作为"北极星"，确保所有AI生成的代码都符合项目标�
   ✓ 生成API文档（符合文档要求）
 ```
 
+#### 4.3.1 Constitution 与 CLAUDE.md：项目级 vs 全局配置
+
+**核心认知**：`.speckit.constitution` 和 `~/.claude/CLAUDE.md` 本质上是同一类东西——**都是给 AI 的行为指令**（系统提示词），但作用域和专用性不同。
+
+##### 相同之处
+
+| 维度 | 共同特征 |
+|------|---------|
+| **本质** | AI 的行为指令文档 |
+| **作用** | 定义 AI 的工作方式、原则、流程 |
+| **格式** | Markdown 文本 |
+| **效果** | 约束 AI 的输出格式和质量标准 |
+
+##### 关键区别
+
+| 维度 | CLAUDE.md | .speckit.constitution |
+|------|-----------|----------------------|
+| **位置** | `~/.claude/CLAUDE.md` | `.claude/.speckit.constitution` |
+| **作用域** | 全局（所有项目） | 项目级（当前仓库） |
+| **优先级** | 基础指令 | 覆盖/补充全局指令 |
+| **内容** | 通用开发规范 | Spec Kit 特定流程 |
+| **示例** | "Always respond in English" | "Spec-Driven Development workflow" |
+
+##### 配置层次与加载顺序
+
+```
+Claude Code 启动时的指令加载顺序：
+
+1. 系统内置提示词（Claude Code 默认行为）
+   "我是 Claude Code，帮助用户编程..."
+   ↓
+2. ~/.claude/CLAUDE.md（用户全局配置）
+   "Always respond in English"
+   "Use TypeScript strict mode"
+   ↓
+3. .claude/.speckit.constitution（项目特定配置）
+   "Spec-Driven Development Workflow"
+   "Never write code before spec is approved"
+   ↓
+4. 最终行为 = 1 + 2 + 3（逐层叠加）
+```
+
+##### 实际对话示例
+
+**场景：用户请求添加功能**
+
+```markdown
+User: "Add a login feature"
+
+# AI 内部思考过程：
+┌─────────────────────────────────────────────────┐
+│ [系统] 我是 Claude Code，帮助用户编程            │
+│ [CLAUDE.md] 我应该用英文回复                     │
+│ [.speckit.constitution] 等等！我需要先创建 spec！ │
+└─────────────────────────────────────────────────┘
+
+# AI 实际回复：
+"I'll help you add a login feature. Following Spec Kit workflow:
+
+Step 1: Create specification
+Let me create /specs/login-feature.md first...
+
+## Overview
+Add user authentication with email/password...
+
+## User Stories
+**As a** new user
+**I want to** register with email and password
+**So that** I can access the application
+
+Once you approve the spec, I'll proceed with implementation."
+```
+
+**对比：没有 Constitution 的情况**
+
+```markdown
+User: "Add a login feature"
+
+# AI 思考过程：
+┌──────────────────────────────────────────┐
+│ [系统] 我是 Claude Code，帮助用户编程     │
+│ [CLAUDE.md] 我应该用英文回复              │
+└──────────────────────────────────────────┘
+
+# AI 实际回复：
+"I'll help you add a login feature.
+
+Let me create the authentication routes...
+
+[直接开始写代码]
+```
+
+##### 配置内容对比
+
+**CLAUDE.md（通用开发助手）**
+
+```markdown
+# ~/.claude/CLAUDE.md
+
+Always respond in English
+
+# General Coding Standards
+- Use TypeScript strict mode
+- Write unit tests for all functions
+- Follow ESLint rules
+- Prefer composition over inheritance
+
+# Code Review Checklist
+- Security vulnerabilities (OWASP Top 10)
+- Performance issues
+- Code duplication
+- Error handling
+```
+
+**特点**：
+- ✅ 适用于所有项目类型
+- ✅ 通用的代码规范
+- ✅ 基础的工作原则
+
+**.speckit.constitution（Spec Kit 专用）**
+
+```markdown
+# .claude/.speckit.constitution
+
+You are a Spec Kit assistant following these principles:
+
+## Spec-Driven Development Workflow
+
+### Phase 1: Specification First
+**NEVER write code before spec is approved**
+1. Always create/update spec in /specs/ directory
+2. Use template: problem → solution → API → tests
+3. Wait for user approval before proceeding
+
+### Phase 2: Implementation
+1. Reference spec file in all commits
+2. Update spec if implementation differs
+3. Run spec validation after changes
+4. Use TDD: write tests before implementation
+
+## Quality Gates
+Before moving to next phase, verify:
+- [ ] Spec exists and is approved
+- [ ] Code matches spec exactly
+- [ ] Tests cover all spec requirements
+- [ ] Coverage > 80%
+- [ ] All tests pass
+
+## Constitution Compliance
+All code must follow project constitution at /specs/constitution.md
+```
+
+**特点**：
+- ✅ 专门为 Spec Kit 工作流设计
+- ✅ 强制"规格优先"流程
+- ✅ 包含 Spec Kit 特定的质量门控
+
+##### 使用建议
+
+**方案1：只用 CLAUDE.md（适合个人/小团队）**
+
+```bash
+# ~/.claude/CLAUDE.md
+Always respond in English
+Use TypeScript strict mode
+Write tests for all functions
+Prefer async/await over callbacks
+```
+
+**优点**：
+- 简单直接
+- 一处配置，全局生效
+- 适合个人或小团队的通用规范
+
+**缺点**：
+- 缺乏项目特定的流程控制
+- 所有项目使用相同规范
+
+**方案2：CLAUDE.md + .speckit.constitution（推荐）**
+
+```bash
+# ~/.claude/CLAUDE.md（通用规范）
+Always respond in English
+Follow company coding standards
+Use TypeScript/Jest
+
+# project/.claude/.speckit.constitution（项目流程）
+Spec-Driven Development workflow
+Quality gates: spec → approval → code → validation
+Project-specific conventions
+```
+
+**优点**：
+- 通用规范 + 项目流程，清晰分离
+- 适合中大型团队
+- 不同项目可以有不同的流程约束
+
+**实际效果**：
+
+```markdown
+# 项目A（使用 Spec Kit）
+CLAUDE.md + .speckit.constitution
+→ 强制规格驱动开发
+
+# 项目B（普通项目）
+CLAUDE.md only
+→ 标准开发流程
+
+# 项目C（使用 BMad）
+CLAUDE.md + BMad workflows
+→ AI 敏捷开发流程
+```
+
+##### 常见问题
+
+**Q1: 两者会冲突吗？**
+
+A: 不会。`.speckit.constitution` 会补充或覆盖 `CLAUDE.md` 的相关部分。
+
+```markdown
+# CLAUDE.md
+Write tests for all functions
+
+# .speckit.constitution
+Use TDD: write tests BEFORE implementation
+
+# 最终行为
+AI 会先写测试，再写实现（.speckit.constitution 更具体）
+```
+
+**Q2: 需要两者都用吗？**
+
+A: 看项目规模：
+- **小项目/个人**：只用 CLAUDE.md
+- **团队项目**：CLAUDE.md（通用） + Constitution（项目特定）
+- **企业级**：CLAUDE.md（公司规范） + Constitution（项目流程） + Hooks（自动化）
+
+**Q3: Constitution 可以不用 Spec Kit 吗？**
+
+A: 可以！Constitution 的概念可以用在任何 AI 编程工具：
+
+```markdown
+# .claude/project-rules.md（自定义名称）
+- 在 Claude Code 中，可以用任何名称的 Markdown 文件
+- 可以在项目根目录或 .claude/ 目录
+- AI 会读取并遵循其中的指令
+```
+
+##### 核心要点
+
+> **`.speckit.constitution` = 项目专用的 `CLAUDE.md`**
+>
+> 它是专门为 Spec Kit 工作流定制的"宪法"，强制执行规格驱动开发流程。
+
+**关键认知**：
+1. 本质相同：都是 AI 提示词
+2. 作用域不同：全局 vs 项目级
+3. 相互补充：层层叠加，不会冲突
+4. 灵活使用：根据项目规模选择配置方式
+
 ---
 
 ### 阶段1: Specify（规格定义）
