@@ -65,26 +65,6 @@
 └─ TDD强制执行（质量保证）
 ```
 
-### 5.1.3 两者结合的可能性
-
-**混合策略**:
-
-```
-Phase 1: 规格定义（借鉴Spec Kit）
-├─ 使用 Constitution 定义项目原则
-├─ 使用 Specify 定义功能规格
-└─ 使用 Plan 制定技术方案
-
-Phase 2: 实施（借鉴BMad）
-├─ 使用专业代理（Architect, Developer, QA）
-├─ 使用Story文件系统（零上下文丢失）
-└─ 使用质量门控（每个阶段验证）
-
-Phase 3: 持续改进
-├─ 收集反馈
-└─ 优化流程
-```
-
 ---
 
 ## 5.2 Project Scaffolding 自动化 ⭐
