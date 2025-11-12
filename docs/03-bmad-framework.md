@@ -340,16 +340,41 @@ BMad Framework
 - 实施工作流（12个）：开发、测试、部署
 - 质量工作流（8个）：审查、验证、优化
 
-#### 3. BMB (BMad Builder)
+#### 3. BMB (BMad Builder) - 自定义解决方案构建器
 
-快速原型构建器，包含：
-- **Builder Agent**: 快速搭建项目脚手架
-- **7个构建工作流**: 从模板到可运行应用
+**定位**：让用户创建自己的agents、workflows和modules的构建工具。
 
-适用场景：
-- MVP快速验证
-- 技术栈评估
-- 演示Demo制作
+**核心功能**：
+
+1. **Create Agent**：创建自定义专业领域agent
+   - 支持全模块、混合、独立三种agent类型
+   - 适合特定领域（法律、医疗、金融、教育等）
+
+2. **Create Workflow**：创建自定义工作流
+   - 使用 **YAML格式** 定义workflow结构（`workflow.yaml`）
+   - 自动生成配套文件：
+     - `instructions.md` - 执行步骤（XML结构）
+     - `template.md` - 文档模板
+     - `README.md` - 完整文档
+   - 支持基于意图的指令（复杂流程）和规范性指令（简单配置）
+
+3. **Create Module**：创建完整的解决方案包
+   - 打包agents + workflows + 文档
+   - 可分发和复用
+
+**使用方式**：
+```bash
+# 创建自定义workflow
+bmad workflow create-workflow
+
+# 或在BMad Builder中
+*create-workflow
+```
+
+**适用场景**：
+- 扩展BMM，添加团队特定的开发工作流
+- 创建行业特定的解决方案（如医疗诊断流程、金融审计流程）
+- 为特定项目类型定制端到端流程
 
 #### 4. CIS (Creative Intelligence)
 
@@ -623,11 +648,90 @@ def select_track(task_description, code_complexity):
 
 ---
 
-## 3.6 YAML工作流系统
+## 3.6 YAML工作流系统（BMB提供）
 
-BMad使用YAML定义工作流，实现复杂的代理编排。
+BMad使用YAML定义工作流，实现复杂的代理编排。这是**BMB (BMad Builder)提供的核心功能**——通过`workflow create-workflow`命令，用户可以创建自定义workflow，所有workflow都使用YAML格式定义。
 
-### 工作流结构
+**关键理解**：
+- YAML工作流是BMB的输出产物
+- 用户通过BMB创建自定义workflow
+- BMM自带的34个workflows也是用同样的YAML格式定义的
+
+### 3.6.1 使用BMB创建Workflow
+
+通过BMB的`Create Workflow`功能，可以快速创建自定义工作流：
+
+**触发方式**：
+```bash
+# CLI命令
+bmad workflow create-workflow
+
+# 或在BMad Builder中
+*create-workflow
+```
+
+**创建流程（三阶段）**：
+
+**阶段0：创意探索**（可选）
+- 调用CIS头脑风暴工具
+- 探索workflow的目标和可能性
+
+**阶段1：规划（步骤0-3）**
+```
+步骤0：定义workflow的目的和目标
+步骤1：定义workflow名称（kebab-case）
+步骤2：选择workflow类型（开发、测试、部署、文档等）
+步骤3：定义元数据（描述、触发器、输入参数）
+```
+
+**阶段2：生成（步骤4-8）**
+```
+步骤4：设计workflow步骤和代理编排
+步骤5：生成 workflow.yaml（YAML配置）
+步骤6：生成 instructions.md（执行步骤，含XML结构）
+步骤7：生成 template.md（文档模板，如果是文档类workflow）
+步骤8：生成支持文件（checklist.md、数据文件等）
+```
+
+**阶段3：文档和验证（步骤9-11）**
+```
+步骤9：生成完整的 README.md
+步骤10：验证所有文件路径和引用
+步骤11：测试workflow执行流程
+```
+
+**生成的文件结构**：
+```
+my-custom-workflow/
+├── workflow.yaml           # 核心配置和元数据
+├── instructions.md         # 执行步骤（带XML结构）
+├── README.md              # 完整文档
+├── template.md            # 文档模板（可选）
+├── checklist.md           # 验证清单（可选）
+└── data/                  # 支持数据文件（可选）
+    ├── config.json
+    └── examples.csv
+```
+
+**指令风格选择**：
+
+BMB支持两种指令风格，可混合使用：
+
+1. **基于意图的指令**（推荐用于复杂流程）
+   ```
+   示例："Guide user to define their target audience with
+          specific demographics"
+   适合：创意头脑风暴、需要上下文适应的复杂发现流程
+   ```
+
+2. **规范性指令**（推荐用于简单配置）
+   ```
+   示例："What is your target platform?
+          Choose: PC, Console, Mobile, Web"
+   适合：简单数据收集、合规验证、有限选项的配置
+   ```
+
+### 3.6.2 Workflow YAML结构
 
 ```yaml
 # bmm/workflows/feature-development.yaml
