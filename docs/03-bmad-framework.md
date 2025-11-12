@@ -534,85 +534,373 @@ BMad的Story文件解决方案：
 
 ---
 
-## 3.5 三种自适应轨道
+## 3.5 三种自适应轨道与使用示例
 
-BMad根据项目复杂度，自动选择合适的轨道：
+BMad根据项目复杂度，提供三种自适应轨道。用户可以让BMad **自动选择**（隐式），也可以通过命令**手动触发**（显式）特定轨道。
 
-### Track 1: Quick Flow Track（快速流程）
+### 3.5.1 Track 1: Quick Flow Track（快速流程）
 
-**适用场景**:
+#### 适用场景
 - Bug修复
 - 小型功能添加（<1天工作量）
 - 代码重构
 - 性能优化
 
-**流程**:
+#### 流程图
 ```
 Tech Spec → Implementation → Testing → Done
 （跳过PRD和Architecture，直接技术规格）
 ```
 
-**示例**:
-```
-> "修复登录页面的记住我功能"
+#### 详细实战示例
 
-Quick Flow:
-1. Tech Spec: 分析问题，设计修复方案
-2. Developer: 实现修复
-3. QA: 验证修复
-4. Done: 3-5分钟完成
+**触发方式**（显式）:
+```bash
+/bmad:quick-fix "修复用户登录时的记住我功能"
 ```
 
-### Track 2: BMad Method Track（标准流程）
+**执行流程**:
+```bash
+BMad执行：
 
-**适用场景**:
+1. Analyzer Agent: 分析问题
+   - 检查相关代码：auth.controller.js
+   - 发现问题：cookie过期时间设置为1小时而不是30天
+   - 诊断：maxAge配置错误
+
+2. Developer Agent: 实现修复
+   文件: src/auth/auth.controller.js
+   ```javascript
+   // 修复前
+   res.cookie('remember_token', token, {
+     maxAge: 3600000,  // 1小时 ❌
+     httpOnly: true
+   });
+
+   // 修复后
+   res.cookie('remember_token', token, {
+     maxAge: 30 * 24 * 3600000,  // 30天 ✅
+     httpOnly: true,
+     secure: process.env.NODE_ENV === 'production'
+   });
+   ```
+
+   测试文件: src/auth/auth.test.js
+   ```javascript
+   describe('Remember Me', () => {
+     it('should set cookie with 30-day expiry', async () => {
+       const res = await request(app)
+         .post('/api/v1/auth/login')
+         .send({ email: 'test@example.com', password: 'password', rememberMe: true });
+
+       expect(res.headers['set-cookie'][0]).toContain('Max-Age=2592000');
+     });
+   });
+   ```
+
+3. QA Engineer Agent: 验证修复
+   测试结果：
+   ```
+   ✓ 登录时选择"记住我"，cookie设置为30天
+   ✓ 登录时不选择"记住我"，cookie为session级别
+   ✓ 30天后cookie正确过期
+   ✓ HttpOnly和Secure标记正确
+
+   所有测试通过 ✓
+   ```
+
+总用时：3分钟
+输出：Bug已修复并验证
+```
+
+### 3.5.2 Track 2: BMad Method Track（标准流程）
+
+#### 适用场景
 - 新功能开发（1-5天工作量）
 - 产品迭代
 - 中型项目
 
-**流程**:
+#### 流程图
 ```
 Project Brief → PRD → Architecture → Stories → Implementation → Testing → Release
 ```
 
-**示例**:
-```
-> "添加用户个人资料页面，支持头像上传和个人信息编辑"
+#### 详细实战示例
 
-BMad Method:
-1. Analyst: 分析需求，竞品调研（5分钟）
-2. PM: 编写PRD，定义功能和验收标准（10分钟）
-3. Architect: 设计API和数据模型（10分钟）
-4. Scrum Master: 创建Stories（3个stories）（5分钟）
-5. Developer: 实现Stories（30-45分钟）
-6. QA: 测试（10分钟）
-7. Release: 部署（5分钟）
-
-总计：75-90分钟，完整的产品级功能
+**触发方式**（显式）:
+```bash
+/bmad:feature "添加文件上传功能，支持图片和文档，最大10MB"
 ```
 
-### Track 3: Enterprise Method Track（企业流程）
+**执行流程**:
 
-**适用场景**:
+```bash
+=== 阶段1：规划（15分钟）===
+
+1. Analyst Agent
+   输出: docs/brief-file-upload.md
+   ```markdown
+   # 文件上传功能简报
+
+   ## 市场分析
+   - 竞品调研：Dropbox, Google Drive
+   - 用户需求：快速、可靠、支持拖拽
+
+   ## 技术可行性
+   - 使用现有技术栈可实现
+   - 需要云存储（建议S3或类似服务）
+
+   ## 风险
+   - 文件大小限制需要前后端同步
+   - 安全性：文件类型验证、恶意文件检测
+   ```
+
+2. Product Manager Agent
+   输出: docs/prd-file-upload.md
+   ```markdown
+   # PRD: 文件上传功能
+
+   ## 功能需求
+   1. 支持文件类型
+      - 图片：jpg, png, gif (最大10MB)
+      - 文档：pdf, docx (最大10MB)
+
+   2. 上传方式
+      - 点击上传按钮选择文件
+      - 拖拽文件到指定区域
+
+   3. 用户反馈
+      - 显示上传进度
+      - 成功/失败提示
+      - 文件预览（图片）
+
+   ## 非功能需求
+   - 上传速度：1MB/s（最低）
+   - 可用性：99.9%
+   - 安全性：文件类型验证（magic number）
+   ```
+
+3. Architect Agent
+   输出: docs/architecture-file-upload.md
+   ```markdown
+   # 文件上传架构设计
+
+   ## API设计
+   POST /api/v1/files
+   - Content-Type: multipart/form-data
+   - Request: { file: Binary, metadata: JSON }
+   - Response: { id, url, size, type, uploadedAt }
+
+   ## 存储方案
+   - 使用AWS S3（或兼容服务）
+   - 文件命名：{userId}/{timestamp}_{uuid}.{ext}
+   - CDN加速：CloudFront
+
+   ## 安全措施
+   - 文件类型验证：检查magic number
+   - 大小限制：前端10MB，后端11MB（容错）
+   - 文件名消毒：移除特殊字符
+   - 病毒扫描：ClamAV（可选）
+   ```
+
+4. Scrum Master Agent
+   创建3个User Stories:
+   - Story #1: 后端文件上传API
+   - Story #2: 前端拖拽上传组件
+   - Story #3: 文件列表显示
+
+=== 阶段2：实施（30分钟）===
+
+5. Developer Agent 实现Stories
+
+   Story #1: 后端API (src/api/files.controller.js)
+   ```javascript
+   const multer = require('multer');
+   const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+   const fileType = require('file-type');
+
+   const upload = multer({
+     storage: multer.memoryStorage(),
+     limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
+   });
+
+   router.post('/files', upload.single('file'), async (req, res) => {
+     try {
+       const file = req.file;
+
+       // 验证文件类型（magic number）
+       const type = await fileType.fromBuffer(file.buffer);
+       const allowed = ['image/jpeg', 'image/png', 'image/gif', 'application/pdf'];
+       if (!type || !allowed.includes(type.mime)) {
+         return res.status(400).json({ error: 'Invalid file type' });
+       }
+
+       // 上传到S3
+       const key = `${req.user.id}/${Date.now()}_${uuidv4()}.${type.ext}`;
+       const command = new PutObjectCommand({
+         Bucket: process.env.S3_BUCKET,
+         Key: key,
+         Body: file.buffer,
+         ContentType: type.mime,
+       });
+
+       await s3Client.send(command);
+
+       // 保存元数据到数据库
+       const fileRecord = await File.create({
+         userId: req.user.id,
+         key,
+         originalName: file.originalname,
+         size: file.size,
+         mimeType: type.mime,
+       });
+
+       res.json({
+         id: fileRecord.id,
+         url: `https://cdn.example.com/${key}`,
+         size: file.size,
+         type: type.mime,
+       });
+     } catch (error) {
+       res.status(500).json({ error: 'Upload failed' });
+     }
+   });
+   ```
+
+   Story #2: 前端组件 (src/components/FileUpload.jsx)
+   ```jsx
+   import React, { useState, useCallback } from 'react';
+   import { useDropzone } from 'react-dropzone';
+
+   function FileUpload() {
+     const [uploading, setUploading] = useState(false);
+     const [progress, setProgress] = useState(0);
+
+     const onDrop = useCallback(async (acceptedFiles) => {
+       const file = acceptedFiles[0];
+       if (file.size > 10 * 1024 * 1024) {
+         alert('File too large (max 10MB)');
+         return;
+       }
+
+       setUploading(true);
+       const formData = new FormData();
+       formData.append('file', file);
+
+       try {
+         const response = await fetch('/api/v1/files', {
+           method: 'POST',
+           body: formData,
+           onUploadProgress: (e) => {
+             setProgress(Math.round((e.loaded * 100) / e.total));
+           }
+         });
+
+         if (response.ok) {
+           alert('Upload successful!');
+         }
+       } catch (error) {
+         alert('Upload failed');
+       } finally {
+         setUploading(false);
+         setProgress(0);
+       }
+     }, []);
+
+     const { getRootProps, getInputProps, isDragActive } = useDropzone({
+       onDrop,
+       accept: {
+         'image/*': ['.jpeg', '.jpg', '.png'],
+         'application/pdf': ['.pdf']
+       },
+       maxSize: 10 * 1024 * 1024
+     });
+
+     return (
+       <div {...getRootProps()} className="dropzone">
+         <input {...getInputProps()} />
+         {isDragActive ? (
+           <p>Drop file here...</p>
+         ) : (
+           <p>Drag & drop file here, or click to select</p>
+         )}
+         {uploading && (
+           <div className="progress">
+             <div style={{ width: `${progress}%` }}>{progress}%</div>
+           </div>
+         )}
+       </div>
+     );
+   }
+   ```
+
+   Story #3: 文件列表组件（略）
+
+6. QA Engineer Agent 测试
+   测试结果:
+   ```
+   ✓ 上传JPEG图片 (2MB) - 通过
+   ✓ 上传PNG图片 (8MB) - 通过
+   ✓ 上传PDF文档 (5MB) - 通过
+   ✓ 拒绝超大文件 (15MB) - 通过
+   ✓ 拒绝不允许的文件类型 (.exe) - 通过
+   ✓ 显示上传进度 - 通过
+   ✓ 拖拽上传 - 通过
+   ✓ 文件列表显示 - 通过
+
+   覆盖率: 89%
+   ```
+
+7. Security Auditor Agent 安全审查
+   ```
+   ✓ 文件类型验证（magic number）
+   ✓ 大小限制（前后端）
+   ✓ 文件名消毒
+   ⚠️ 建议：添加病毒扫描
+   ✓ 无SQL注入风险
+   ✓ 无XSS风险
+
+   总评：安全（建议添加病毒扫描）
+   ```
+
+8. Release Manager Agent 发布准备
+   ```
+   Version: v1.4.0
+   Release Notes:
+   - 新功能：文件上传（图片和PDF）
+   - 支持拖拽上传
+   - 实时进度显示
+   - 安全验证
+
+   Ready for deployment ✓
+   ```
+
+总用时：45分钟
+输出：生产就绪的文件上传功能
+```
+
+### 3.5.3 Track 3: Enterprise Method Track（企业流程）
+
+#### 适用场景
 - 大型项目（5+天工作量）
 - 企业级系统
 - 需要合规性的项目
 - 多团队协作
 
-**流程**:
+#### 流程图
 ```
-Project Brief → PRD → Architecture → UX Design → Security Review → 
-DevOps Planning → Stories → Implementation → Testing → Security Audit → 
+Project Brief → PRD → Architecture → UX Design → Security Review →
+DevOps Planning → Stories → Implementation → Testing → Security Audit →
 Performance Testing → Release → Post-Release Monitoring
 ```
 
-**额外代理**:
+#### 额外代理
 - **UX Designer**: 用户体验设计
 - **Security Auditor**: 安全审查（规划和实施阶段）
 - **DevOps Engineer**: 基础设施和CI/CD
 - **Tech Writer**: 技术文档
 
-**示例**:
+#### 示例
 ```
 > "构建一个多租户SaaS平台，包含用户管理、权限系统、计费系统"
 
@@ -633,11 +921,26 @@ Enterprise Method:
 总计：80-160小时（10-20个工作日）
 ```
 
-**自动轨道选择**:
+### 3.5.4 轨道选择机制
+
+BMad提供两种轨道选择方式：
+
+#### 1. 自动选择（隐式/Implicit）
+
+BMad Master会根据任务描述和代码复杂度自动选择合适的轨道：
 
 ```python
 # BMad Master自动判断
 def select_track(task_description, code_complexity):
+    """
+    自动选择合适的开发轨道
+
+    参数:
+    - task_description: 任务描述文本
+    - code_complexity: 代码复杂度估算（行数、文件数等）
+
+    返回: 轨道名称
+    """
     if code_complexity < 50 and "fix" in task_description.lower():
         return "Quick Flow"
     elif code_complexity > 500 or "enterprise" in task_description.lower():
@@ -645,6 +948,55 @@ def select_track(task_description, code_complexity):
     else:
         return "BMad Method"
 ```
+
+**自动选择示例**:
+```bash
+# 用户只提供需求，BMad自动选择轨道
+> "修复登录bug"
+→ BMad自动选择: Quick Flow
+
+> "添加用户个人资料功能"
+→ BMad自动选择: BMad Method
+
+> "构建多租户SaaS平台，企业级合规"
+→ BMad自动选择: Enterprise Method
+```
+
+#### 2. 手动选择（显式/Explicit）
+
+用户可以通过特定命令显式触发某个轨道：
+
+| 轨道 | 命令 | 用途 |
+|------|------|------|
+| **Quick Flow** | `/bmad:quick-fix` | 快速修复和小改动 |
+| **BMad Method** | `/bmad:feature` | 标准功能开发 |
+| **Enterprise Method** | `/bmad:enterprise` | 企业级大型项目 |
+
+**手动选择示例**:
+```bash
+# 即使任务很小，也可以强制使用完整流程
+/bmad:feature "修复登录bug"
+→ 强制使用BMad Method（生成PRD、架构文档等）
+
+# 快速原型验证，跳过完整规划
+/bmad:quick-fix "添加用户个人资料"
+→ 强制使用Quick Flow（快速实现，简化文档）
+```
+
+#### 3. 对比总结
+
+| 维度 | 自动选择（隐式） | 手动选择（显式） |
+|------|----------------|----------------|
+| **触发方式** | 直接描述需求 | 使用特定命令 |
+| **适合场景** | 大多数情况，让BMad智能判断 | 需要精确控制流程 |
+| **灵活性** | 中等（依赖BMad判断） | 高（完全由用户控制） |
+| **示例** | `"添加上传功能"` | `/bmad:feature "添加上传功能"` |
+
+**最佳实践**:
+- ✅ 日常开发：使用自动选择，让BMad根据任务复杂度选择
+- ✅ 特殊需求：使用手动选择，比如强制使用企业流程确保合规
+- ✅ 快速迭代：使用 `/bmad:quick-fix` 跳过文档生成
+- ✅ 学习研究：使用 `/bmad:feature` 查看完整的开发流程
 
 ---
 
@@ -893,306 +1245,8 @@ BMad Master执行：
 ✅ Feature "用户个人资料" 已完成并部署
 ```
 
----
 
-## 3.7 BMad 使用示例
-
-### 示例1：快速Bug修复（Quick Flow）
-
-```bash
-> /bmad:quick-fix "修复用户登录时的记住我功能"
-
-BMad执行：
-1. Analyzer: 分析问题
-   - 发现：cookie过期时间设置为1小时而不是30天
-   
-2. Developer: 修复
-   - 修改 auth.controller.js
-   - 更新 cookie maxAge 为 30天
-   - 添加测试
-
-3. QA: 验证
-   - 测试"记住我"功能 ✓
-   - 测试"不记住"功能 ✓
-
-总用时：3分钟
-```
-
-### 示例2：中型功能开发（BMad Method）
-
-```bash
-> /bmad:feature "添加文件上传功能，支持图片和文档，最大10MB"
-
-BMad执行：
-
-=== 阶段1：规划（15分钟）===
-
-1. Analyst Agent:
-   输出: docs/brief-file-upload.md
-   ```markdown
-   # 文件上传功能简报
-   
-   ## 市场分析
-   - 竞品调研：Dropbox, Google Drive
-   - 用户需求：快速、可靠、支持拖拽
-   
-   ## 技术可行性
-   - 使用现有技术栈可实现
-   - 需要云存储（建议S3或类似服务）
-   
-   ## 风险
-   - 文件大小限制需要前后端同步
-   - 安全性：文件类型验证、恶意文件检测
-   ```
-
-2. Product Manager Agent:
-   输出: docs/prd-file-upload.md
-   ```markdown
-   # PRD: 文件上传功能
-   
-   ## 功能需求
-   1. 支持文件类型
-      - 图片：jpg, png, gif (最大10MB)
-      - 文档：pdf, docx (最大10MB)
-   
-   2. 上传方式
-      - 点击上传按钮选择文件
-      - 拖拽文件到指定区域
-   
-   3. 用户反馈
-      - 显示上传进度
-      - 成功/失败提示
-      - 文件预览（图片）
-   
-   ## 非功能需求
-   - 上传速度：1MB/s（最低）
-   - 可用性：99.9%
-   - 安全性：文件类型验证，病毒扫描
-   
-   ## 验收标准
-   - [ ] 用户可以上传允许的文件类型
-   - [ ] 超过10MB的文件会被拒绝
-   - [ ] 不允许的文件类型会被拒绝
-   - [ ] 显示实时上传进度
-   - [ ] 上传成功后显示文件列表
-   ```
-
-3. Architect Agent:
-   输出: docs/architecture-file-upload.md
-   ```markdown
-   # 文件上传架构设计
-   
-   ## 技术栈
-   - 前端：React + react-dropzone
-   - 后端：Express + multer
-   - 存储：AWS S3 (或MinIO for self-hosted)
-   
-   ## 数据模型
-   ```sql
-   CREATE TABLE files (
-     id UUID PRIMARY KEY,
-     user_id UUID REFERENCES users(id),
-     filename VARCHAR(255),
-     original_filename VARCHAR(255),
-     mime_type VARCHAR(50),
-     size_bytes INTEGER,
-     storage_path VARCHAR(500),
-     uploaded_at TIMESTAMP DEFAULT NOW()
-   );
-   ```
-   
-   ## API设计
-   POST /api/v1/files
-   - Content-Type: multipart/form-data
-   - Body: file (binary)
-   - Response: { id, filename, url, size }
-   
-   GET /api/v1/files
-   - Response: [ { id, filename, url, size, uploadedAt } ]
-   
-   DELETE /api/v1/files/:id
-   - Response: { success: true }
-   
-   ## 安全考虑
-   - 文件类型验证（magic number检查，不仅仅文件扩展名）
-   - 大小限制（前端+后端双重验证）
-   - 文件名消毒（防止路径遍历攻击）
-   - 病毒扫描（使用ClamAV或VirusTotal API）
-   ```
-
-=== 阶段2：实施（30分钟）===
-
-4. Scrum Master Agent:
-   创建3个Stories:
-   - Story #1: 后端文件上传API
-   - Story #2: 前端文件上传组件
-   - Story #3: 文件列表和管理
-
-5. Developer Agent:
-   并行实现3个Stories:
-   
-   Story #1（后端）:
-   ```javascript
-   // server/routes/files.js
-   const multer = require('multer');
-   const upload = multer({ dest: 'uploads/' });
-   
-   router.post('/files', auth, upload.single('file'), async (req, res) => {
-     // 文件验证
-     const { file } = req;
-     if (!file) return res.status(400).json({ error: 'No file' });
-     
-     // 大小检查
-     if (file.size > 10 * 1024 * 1024) {
-       return res.status(400).json({ error: 'File too large' });
-     }
-     
-     // 类型检查
-     const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
-     if (!allowedTypes.includes(file.mimetype)) {
-       return res.status(400).json({ error: 'File type not allowed' });
-     }
-     
-     // 上传到S3
-     const s3Path = await uploadToS3(file);
-     
-     // 保存到数据库
-     const fileRecord = await File.create({
-       userId: req.user.id,
-       filename: generateFilename(),
-       originalFilename: file.originalname,
-       mimeType: file.mimetype,
-       sizeBytes: file.size,
-       storagePath: s3Path
-     });
-     
-     res.json({
-       id: fileRecord.id,
-       filename: fileRecord.filename,
-       url: getPublicUrl(s3Path),
-       size: fileRecord.sizeBytes
-     });
-   });
-   ```
-   
-   Story #2（前端）:
-   ```javascript
-   // client/components/FileUpload.jsx
-   import { useDropzone } from 'react-dropzone';
-   
-   function FileUpload() {
-     const [uploading, setUploading] = useState(false);
-     const [progress, setProgress] = useState(0);
-     
-     const onDrop = useCallback(async (acceptedFiles) => {
-       const file = acceptedFiles[0];
-       if (file.size > 10 * 1024 * 1024) {
-         alert('File too large (max 10MB)');
-         return;
-       }
-       
-       setUploading(true);
-       const formData = new FormData();
-       formData.append('file', file);
-       
-       try {
-         const response = await fetch('/api/v1/files', {
-           method: 'POST',
-           body: formData,
-           onUploadProgress: (e) => {
-             setProgress(Math.round((e.loaded * 100) / e.total));
-           }
-         });
-         
-         if (response.ok) {
-           const data = await response.json();
-           alert('Upload successful!');
-           // 刷新文件列表
-         }
-       } catch (error) {
-         alert('Upload failed');
-       } finally {
-         setUploading(false);
-         setProgress(0);
-       }
-     }, []);
-     
-     const { getRootProps, getInputProps, isDragActive } = useDropzone({
-       onDrop,
-       accept: {
-         'image/*': ['.jpeg', '.jpg', '.png'],
-         'application/pdf': ['.pdf']
-       },
-       maxSize: 10 * 1024 * 1024
-     });
-     
-     return (
-       <div {...getRootProps()} className="dropzone">
-         <input {...getInputProps()} />
-         {isDragActive ? (
-           <p>Drop file here...</p>
-         ) : (
-           <p>Drag & drop file here, or click to select</p>
-         )}
-         {uploading && (
-           <div className="progress">
-             <div style={{ width: `${progress}%` }}>{progress}%</div>
-           </div>
-         )}
-       </div>
-     );
-   }
-   ```
-   
-   Story #3: 文件列表组件（略）
-
-6. QA Engineer Agent:
-   测试结果:
-   ```
-   ✓ 上传JPEG图片 (2MB) - 通过
-   ✓ 上传PNG图片 (8MB) - 通过
-   ✓ 上传PDF文档 (5MB) - 通过
-   ✓ 拒绝超大文件 (15MB) - 通过
-   ✓ 拒绝不允许的文件类型 (.exe) - 通过
-   ✓ 显示上传进度 - 通过
-   ✓ 拖拽上传 - 通过
-   ✓ 文件列表显示 - 通过
-   
-   覆盖率: 89%
-   ```
-
-7. Security Auditor Agent:
-   安全审查:
-   ```
-   ✓ 文件类型验证（magic number）
-   ✓ 大小限制（前后端）
-   ✓ 文件名消毒
-   ⚠️ 建议：添加病毒扫描
-   ✓ 无SQL注入风险
-   ✓ 无XSS风险
-   
-   总评：安全（建议添加病毒扫描）
-   ```
-
-8. Release Manager Agent:
-   ```
-   Version: v1.4.0
-   Release Notes:
-   - 新功能：文件上传（图片和PDF）
-   - 支持拖拽上传
-   - 实时进度显示
-   - 安全验证
-   
-   Ready for deployment ✓
-   ```
-
-总用时：45分钟
-输出：生产就绪的文件上传功能
-```
-
----
-
-## 3.8 BMad vs 传统开发对比
+## 3.7 BMad vs 传统开发对比
 
 ### 时间对比
 
@@ -1232,7 +1286,7 @@ BMad（中型功能）：
 
 ---
 
-## 3.9 BMad 最佳实践
+## 3.8 BMad 最佳实践
 
 ### 1. 项目初始化
 
@@ -1361,7 +1415,7 @@ jobs:
 
 ---
 
-## 3.10 BMad 限制与注意事项
+## 3.9 BMad 限制与注意事项
 
 ### 当前限制
 
@@ -1385,7 +1439,7 @@ jobs:
 
 ---
 
-## 3.11 核心要点总结
+## 3.10 核心要点总结
 
 ### BMad的核心价值
 
