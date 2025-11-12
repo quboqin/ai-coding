@@ -169,10 +169,10 @@ model: inherit
 
 | Subagent类型 | 推荐工具集 | 原因 |
 |-------------|----------|------|
-| **审查员**（code-reviewer, auditor） | `Read, Grep, Glob` | 只读，防止意外修改 |
+| **审查员**（code-reviewer, auditor） | `Read, Grep, Glob, Bash(git diff, git log)` | 只读+查看变更历史 |
 | **研究员**（analyzer, researcher） | `Read, Grep, Glob, WebFetch, WebSearch` | 只读+搜索 |
-| **开发者**（developer, engineer） | `Read, Write, Edit, Bash, Glob, Grep` | 全权限 |
-| **测试员**（tester, qa） | `Read, Write, Bash, Glob, Grep` | 读写+执行测试 |
+| **开发者**（developer, engineer） | `Read, Write, Edit, Bash, Glob, Grep, Git` | 全权限（含Git操作） |
+| **测试员**（tester, qa） | `Read, Write, Bash, Glob, Grep, Git` | 读写+执行测试+Git |
 
 **使用模式**:
 
