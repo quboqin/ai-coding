@@ -7,64 +7,73 @@ Claude Code 提供了一个强大且模块化的扩展系统，让开发者可�
 
 首先，让我们通过一个可视化的架构图来理解Claude Code各个模块之间的关系：
 
+> **理解关键关系**：
+> - **Skills** 作为"方法论顾问"，为 Main Agent 和 Subagents 提供"如何做"的知识和流程指导
+> - **Subagents** 作为"专业执行者"，负责独立完成复杂任务
+> - **Skills** 侧重工具使用的流程和方法，**Subagents** 侧重任务的完整执行
+
 ```mermaid
 graph TB
     %% 核心组件
     CC[Claude Code<br/>核心系统]
-    
+
     %% 主要功能模块
     MainAgent[Main Agent<br/>主对话线程]
-    
+
     %% 扩展机制
     Subagent[Subagents<br/>子代理<br/>独立上下文的专业AI助手]
-    Skills[Skills<br/>技能<br/>自动激活的可复用能力]
+    Skills[Skills<br/>技能<br/>方法论模块/工具使用指南]
     Hooks[Hooks<br/>钩子<br/>生命周期事件触发器]
     Commands[Slash Commands<br/>斜杠命令<br/>用户触发的快捷方式]
     MCP[MCP<br/>Model Context Protocol<br/>外部系统连接协议]
-    
+
     %% 打包分发
     Plugin[Plugins<br/>插件<br/>打包分发的集合]
-    
+
     %% 配置文件
     CLAUDEmd[CLAUDE.md<br/>项目记忆和约定]
-    
+
     %% 关系连接
     CC --> MainAgent
     CC --> CLAUDEmd
-    
+
     MainAgent --> Subagent
     MainAgent --> Skills
     MainAgent --> Commands
     MainAgent --> MCP
-    
+
+    %% Skills 提供方法论指导
+    Skills -.提供方法论.-> MainAgent
+    Skills -.提供方法论.-> Subagent
+
     %% Plugin 包含关系
     Plugin -.包含.-> Subagent
     Plugin -.包含.-> Skills
     Plugin -.包含.-> Commands
     Plugin -.包含.-> Hooks
     Plugin -.包含.-> MCP
-    
+
     %% 工具访问
     Subagent -.可访问.-> MCP
     MainAgent -.可访问.-> MCP
-    
+
     %% Hooks 监听
     Hooks -.监听.-> Subagent
     Hooks -.监听.-> MainAgent
-    
+
     %% Commands 可以调用
     Commands -.可调用.-> Subagent
-    
+
     %% CLAUDEmd 影响
     CLAUDEmd -.指导.-> MainAgent
     CLAUDEmd -.指导.-> Subagent
-    
+
     %% 样式定义
     classDef coreStyle fill:#4A90E2,stroke:#2E5C8A,stroke-width:3px,color:#fff
     classDef extensionStyle fill:#50C878,stroke:#2E7D4E,stroke-width:2px,color:#fff
     classDef packageStyle fill:#FF6B6B,stroke:#C44545,stroke-width:2px,color:#fff
     classDef configStyle fill:#FFB347,stroke:#CC8A3A,stroke-width:2px,color:#333
-    
+
     class CC,MainAgent coreStyle
     class Subagent,Skills,Hooks,Commands,MCP extensionStyle
     class Plugin packageStyle
@@ -319,6 +328,96 @@ description: 从代码自动生成OpenAPI/Swagger文档
 > "生成API文档"
 → 自动激活此技能，扫描代码，生成OpenAPI规范
 ```
+
+#### 2.2.3.1 Skills vs Subagents：方法论 vs 执行者
+
+理解 Skills 和 Subagents 的本质区别，是掌握 Claude Code 的关键。
+
+**Skills（方法论模块/知识库）**：
+
+- 📚 **本质**：提供"如何做某事"的知识、流程和最佳实践
+- 🧭 **角色**：像老师/顾问，指导 Agents 完成任务
+- 🪶 **轻量级**：30-50 tokens，自动激活，可组合
+- 🔧 **侧重点**：工具使用的流程、步骤和方法论
+- 📖 **典型场景**：
+  - "如何分析项目结构"（使用 `find`, `tree`, `grep` 的方法）
+  - "如何生成 API 文档"（从代码提取信息的步骤）
+  - "如何进行代码审查"（检查清单和审查流程）
+  - "如何调试错误"（定位问题的系统方法）
+
+**Subagents（独立执行者/专业助手）**：
+
+- 🤖 **本质**：独立的 AI 助手，能自主决策、推理和执行任务
+- 💼 **角色**：专业的执行者，负责完成具体任务并交付结果
+- 🏋️ **重量级**：200k tokens 独立上下文，完整的工具访问权限
+- 🎯 **侧重点**：任务的完整执行、质量保证和结果交付
+- 💡 **典型场景**：
+  - code-reviewer：审查代码并给出详细评估报告
+  - security-auditor：扫描安全漏洞并提供修复建议
+  - test-engineer：生成测试用例、运行测试、分析覆盖率
+  - architect：设计系统架构并生成架构文档
+
+**协同工作示例**：
+
+```
+场景：用户要求"审查代码安全性"
+
+1. Main Agent 接收请求
+2. Main Agent 激活 "security-audit" Skill
+   → Skill 提供方法论：
+      - 检查 OWASP Top 10 漏洞
+      - 使用 grep 搜索危险函数（eval, exec）
+      - 检查 SQL 注入风险点
+      - 验证输入验证逻辑
+      - 扫描硬编码的密钥和凭证
+
+3. Main Agent 调用 security-auditor Subagent
+   → Subagent 按照 Skill 提供的方法论执行：
+      - 实际运行 grep 命令扫描代码
+      - 分析发现的问题的严重程度
+      - 生成详细的安全报告
+      - 提供具体的修复代码建议
+
+4. Subagent 返回结果：
+   {
+     "critical_issues": [
+       {
+         "file": "api/auth.js",
+         "line": 45,
+         "issue": "SQL注入风险",
+         "fix": "使用参数化查询"
+       }
+     ],
+     "recommendations": [...]
+   }
+```
+
+**类比理解**：
+
+| 类比 | Skills | Subagents |
+|------|--------|-----------|
+| **餐厅** | 烹饪食谱（告诉你如何做菜） | 专业厨师（实际做菜的人） |
+| **建筑** | 建筑规范和标准 | 建筑师和施工队 |
+| **教育** | 教科书和教学大纲 | 老师和学生 |
+| **编程** | 设计模式和最佳实践 | 开发人员 |
+
+**何时使用 Skills vs Subagents**：
+
+| 场景 | 使用 Skills | 使用 Subagents |
+|------|-----------|--------------|
+| **提供指导** | ✅ 定义"如何审查代码"的流程 | ❌ 不适合 |
+| **执行任务** | ❌ 不执行，只提供方法 | ✅ 实际审查代码并生成报告 |
+| **快速响应** | ✅ 30-50 tokens，几乎无延迟 | ⚠️ 需要独立上下文，稍慢 |
+| **复杂推理** | ❌ 不推理，只提供知识 | ✅ 可以深度推理和决策 |
+| **持久记忆** | ❌ 无状态 | ✅ 200k tokens 上下文 |
+| **工具调用** | ❌ 不直接调用工具 | ✅ 可以调用所有授权工具 |
+
+**最佳实践**：
+
+1. **组合使用**：Skills 提供方法论，Subagents 执行任务
+2. **分层设计**：创建通用 Skills（代码审查方法论），配合专业 Subagents（前端审查员、后端审查员）
+3. **轻量优先**：优先创建 Skills，只在需要复杂推理时创建 Subagents
+4. **知识复用**：多个 Subagents 可以共享同一个 Skill 的方法论
 
 ### 2.2.4 Slash Commands（斜杠命令）
 
